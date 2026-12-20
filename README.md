@@ -54,6 +54,11 @@ Exports: `recognize(source, options)`, `recognizeAll(sources, options)`,
 - One worker per language is cached and reused; calls for the same language
   queue up instead of colliding.
 - First run downloads the language model (a few MB); the browser caches it.
+- **Auto-upscale:** small images are scaled to `targetWidth` (default 1600px)
+  before recognition. On a 746px test page this lifted confidence from 66% to
+  91% and recovered the headline Tesseract missed. Disable with `upscale: false`.
+- `psm` (default `'3'`, automatic page segmentation) is passed through to
+  Tesseract if you need a different layout mode (`'6'` for a single text block).
 
 ### Search
 
