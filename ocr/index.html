@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OCR — Web Toolkit</title>
+  <meta name="description" content="Free, private, in-browser OCR. Drop an image, get text. Runs entirely on your device.">
+  <link rel="stylesheet" href="../assets/toolkit.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../index.html">
+      <span class="brand-mark" aria-hidden="true"></span>
+      Web Toolkit <small>v1</small>
+    </a>
+    <nav class="topnav" aria-label="Main">
+      <a href="./index.html" aria-current="page">OCR</a>
+      <a href="../search/index.html">Search</a>
+      <a href="https://github.com/riteshnethi-art/web-toolkit" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+  </header>
+
+  <main class="page">
+    <section class="hero" style="padding-bottom: 24px;">
+      <span class="eyebrow"><span class="dot" aria-hidden="true"></span>Runs 100% in your browser</span>
+      <h1>Image <span class="gradient-text">→ text</span>, instantly.</h1>
+      <p class="lede">Drop a screenshot, photo, or scanned page. Text is extracted on your device — nothing is uploaded, no API key, no account.</p>
+    </section>
+
+    <div class="split">
+      <section class="card" aria-labelledby="input-heading">
+        <h2 id="input-heading">1. Add images</h2>
+        <p>Multiple files are processed one by one.</p>
+
+        <input type="file" id="fileInput" accept="image/*" multiple hidden>
+
+        <div class="dropzone" id="dropzone" role="button" tabindex="0"
+             aria-label="Drop images here, or click to choose files">
+          <span class="dz-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+          </span>
+          <strong>Drop images here</strong>
+          <small>or click to browse · paste with <kbd>Ctrl</kbd> + <kbd>V</kbd></small>
+          <small>PNG, JPG, WebP, BMP — processed locally</small>
+        </div>
+
+        <div class="mt-16">
+          <label class="field-label" for="langSelect">Language</label>
+          <select id="langSelect" aria-describedby="langHint"></select>
+          <p id="langHint" class="small muted" style="margin:8px 0 0;">
+            First run downloads the language model (a few MB); it is cached after that.
+          </p>
+        </div>
+
+        <ul class="queue" id="queue" aria-label="File queue"></ul>
+
+        <div class="progress-wrap hidden" id="progressWrap">
+          <div class="progress-meta">
+            <span id="progressLabel">Working…</span>
+            <span id="progressPct">0%</span>
+          </div>
+          <div class="progress" role="progressbar" aria-labelledby="progressLabel"
+               aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBar">
+            <span id="progressFill"></span>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="results-heading">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+          <h2 id="results-heading" style="margin:0;">2. Copy the text</h2>
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-sm" id="copyAllBtn" disabled>Copy all</button>
+            <button class="btn btn-sm" id="downloadAllBtn" disabled>Download .txt</button>
+            <button class="btn btn-sm btn-ghost" id="clearBtn" disabled>Clear</button>
+          </div>
+        </div>
+        <p class="mt-16" id="resultsHint">Results appear here as each image finishes.</p>
+        <div class="results" id="results" aria-live="polite"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <span>Powered by <a href="https://tesseract.projectnaptha.com/" target="_blank" rel="noopener">Tesseract.js</a> · MIT licensed</span>
+    <span><a href="../index.html">← All tools</a></span>
+  </footer>
+
+  <script type="module">
+    import { recognize, LANGUAGES } from './ocr.js'
+
+    const $ = (id) => document.getElementById(id)
+    const dropzone = $('dropzone')
+    const fileInput = $('fileInput')
+    const langSelect = $('langSelect')
+    const queueEl = $('queue')
+    const resultsEl = $('results')
+    const resultsHint = $('resultsHint')
+    const copyAllBtn = $('copyAllBtn')
+    const downloadAllBtn = $('downloadAllBtn')
+    const clearBtn = $('clearBtn')
+    const progressWrap = $('progressWrap')
+    const progressLabel = $('progressLabel')
+    const progressPct = $('progressPct')
+    const progressBar = $('progressBar')
+    const progressFill = $('progressFill')
+
+    // ---- Language picker ----
+    for (const { code, label } of LANGUAGES) {
+      const option = document.createElement('option')
+      option.value = code
+      option.textContent = label
+      langSelect.appendChild(option)
+    }
+    const savedLang = localStorage.getItem('toolkit_ocr_lang')
+    if (savedLang && LANGUAGES.some(l => l.code === savedLang)) langSelect.value = savedLang
+    langSelect.addEventListener('change', () => {
+      localStorage.setItem('toolkit_ocr_lang', langSelect.value)
+    })
+
+    // ---- Queue state ----
+    const pending = []
+    const completed = []
+    let busy = false
+    let seq = 0
+
+    function formatBytes(n) {
+      if (n < 1024) return n + ' B'
+      if (n < 1024 * 1024) return (n / 1024).toFixed(0) + ' KB'
+      return (n / 1024 / 1024).toFixed(1) + ' MB'
+    }
+
+    function addFiles(fileList) {
+      const images = Array.from(fileList).filter(f => f.type.startsWith('image/'))
+      if (!images.length) return
+      for (const file of images) {
+        const item = { id: ++seq, file, state: 'queued', text: '', confidence: 0, error: '' }
+        pending.push(item)
+        queueEl.appendChild(queueRow(item))
+      }
+      updateQueueStates()
+      processQueue()
+    }
+
+    function queueRow(item) {
+      const li = document.createElement('li')
+      li.className = 'queue-item'
+      li.dataset.id = item.id
+      const name = document.createElement('span')
+      name.className = 'q-name'
+      name.textContent = item.file.name || `pasted-image-${item.id}.png`
+      name.title = name.textContent
+      const size = document.createElement('span')
+      size.className = 'q-state'
+      size.textContent = formatBytes(item.file.size)
+      const state = document.createElement('span')
+      state.className = 'q-state'
+      li.append(name, size, state)
+      return li
+    }
+
+    function updateQueueStates() {
+      for (const li of queueEl.children) {
+        const item = [...pending, ...completed].find(i => String(i.id) === li.dataset.id)
+        if (!item) continue
+        const stateEl = li.lastElementChild
+        if (item.state === 'queued') { stateEl.textContent = 'Queued'; stateEl.className = 'q-state' }
+        if (item.state === 'processing') { stateEl.textContent = 'Reading…'; stateEl.className = 'q-state' }
+        if (item.state === 'done') { stateEl.textContent = 'Done'; stateEl.className = 'q-state ok' }
+        if (item.state === 'error') { stateEl.textContent = 'Failed'; stateEl.className = 'q-state err'; stateEl.title = item.error }
+      }
+    }
+
+    function setProgress(status, progress) {
+      if (status === null) {
+        progressWrap.classList.add('hidden')
+        return
+      }
+      progressWrap.classList.remove('hidden')
+      const pct = Math.round((progress || 0) * 100)
+      progressLabel.textContent = status
+      progressPct.textContent = pct + '%'
+      progressFill.style.width = pct + '%'
+      progressBar.setAttribute('aria-valuenow', String(pct))
+    }
+
+    async function processQueue() {
+      if (busy) return
+      busy = true
+      while (pending.length) {
+        const item = pending.shift()
+        item.state = 'processing'
+        updateQueueStates()
+        setProgress('Starting…', 0)
+        try {
+          const result = await recognize(item.file, {
+            lang: langSelect.value,
+            onProgress: (m) => setProgress(m.status || 'Working…', m.progress || 0)
+          })
+          item.state = 'done'
+          item.text = result.text
+          item.confidence = result.confidence
+          completed.push(item)
+          addResultCard(item)
+        } catch (err) {
+          console.error('OCR failed:', err)
+          item.state = 'error'
+          item.error = err.message || String(err)
+          addErrorCard(item)
+        }
+        updateQueueStates()
+      }
+      busy = false
+      setProgress(null)
+      refreshActions()
+    }
+
+    // ---- Results ----
+    function displayName(item) {
+      return item.file.name || `pasted-image-${item.id}.png`
+    }
+
+    function addResultCard(item) {
+      const card = document.createElement('article')
+      card.className = 'result-card'
+
+      const head = document.createElement('div')
+      head.className = 'result-head'
+      const file = document.createElement('span')
+      file.className = 'file'
+      file.textContent = displayName(item)
+      file.title = file.textContent
+      const spacer = document.createElement('span')
+      spacer.className = 'spacer'
+      const badge = document.createElement('span')
+      badge.className = 'badge ' + (item.confidence >= 85 ? 'badge-ok' : item.confidence >= 60 ? 'badge-warn' : 'badge-err')
+      badge.textContent = `${Math.round(item.confidence)}% confidence`
+      head.append(file, spacer, badge)
+
+      const pre = document.createElement('pre')
+      pre.className = 'result-text'
+      pre.textContent = item.text || '(no readable text found in this image)'
+
+      const actions = document.createElement('div')
+      actions.className = 'actions'
+      const copyBtn = document.createElement('button')
+      copyBtn.className = 'btn btn-sm'
+      copyBtn.textContent = 'Copy'
+      copyBtn.addEventListener('click', async () => {
+        await copyText(item.text)
+        copyBtn.textContent = 'Copied'
+        setTimeout(() => { copyBtn.textContent = 'Copy' }, 1400)
+      })
+      const dlBtn = document.createElement('button')
+      dlBtn.className = 'btn btn-sm'
+      dlBtn.textContent = 'Download .txt'
+      dlBtn.addEventListener('click', () => {
+        downloadText(item.text, displayName(item).replace(/\.[^.]+$/, '') + '.txt')
+      })
+      actions.append(copyBtn, dlBtn)
+
+      card.append(head, pre, actions)
+      resultsEl.appendChild(card)
+      resultsHint.classList.add('hidden')
+    }
+
+    function addErrorCard(item) {
+      const card = document.createElement('article')
+      card.className = 'result-card'
+      const head = document.createElement('div')
+      head.className = 'result-head'
+      const file = document.createElement('span')
+      file.className = 'file'
+      file.textContent = displayName(item)
+      const spacer = document.createElement('span')
+      spacer.className = 'spacer'
+      const badge = document.createElement('span')
+      badge.className = 'badge badge-err'
+      badge.textContent = 'Failed'
+      head.append(file, spacer, badge)
+      const pre = document.createElement('pre')
+      pre.className = 'result-text'
+      pre.textContent = item.error
+      card.append(head, pre)
+      resultsEl.appendChild(card)
+      resultsHint.classList.add('hidden')
+    }
+
+    function refreshActions() {
+      const has = completed.length > 0
+      copyAllBtn.disabled = !has
+      downloadAllBtn.disabled = !has
+      clearBtn.disabled = !has && queueEl.children.length === 0
+    }
+
+    async function copyText(text) {
+      try {
+        await navigator.clipboard.writeText(text)
+      } catch (_err) {
+        // Fallback for non-secure contexts (file://, plain http).
+        const ta = document.createElement('textarea')
+        ta.value = text
+        document.body.appendChild(ta)
+        ta.select()
+        document.execCommand('copy')
+        ta.remove()
+      }
+    }
+
+    function downloadText(text, filename) {
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = filename
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+    }
+
+    copyAllBtn.addEventListener('click', async () => {
+      const all = completed
+        .map(item => `--- ${displayName(item)} ---\n${item.text}`)
+        .join('\n\n')
+      await copyText(all)
+      copyAllBtn.textContent = 'Copied!'
+      setTimeout(() => { copyAllBtn.textContent = 'Copy all' }, 1400)
+    })
+
+    downloadAllBtn.addEventListener('click', () => {
+      const all = completed
+        .map(item => `--- ${displayName(item)} ---\n${item.text}`)
+        .join('\n\n')
+      downloadText(all, 'ocr-results.txt')
+    })
+
+    clearBtn.addEventListener('click', () => {
+      if (busy) return
+      completed.length = 0
+      pending.length = 0
+      resultsEl.innerHTML = ''
+      queueEl.innerHTML = ''
+      resultsHint.classList.remove('hidden')
+      refreshActions()
+    })
+
+    // ---- Input wiring ----
+    dropzone.addEventListener('click', () => fileInput.click())
+    dropzone.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault()
+        fileInput.click()
+      }
+    })
+    fileInput.addEventListener('change', () => {
+      addFiles(fileInput.files)
+      fileInput.value = ''
+    })
+
+    for (const type of ['dragenter', 'dragover']) {
+      dropzone.addEventListener(type, (e) => {
+        e.preventDefault()
+        dropzone.classList.add('dragover')
+      })
+    }
+    for (const type of ['dragleave', 'drop']) {
+      dropzone.addEventListener(type, (e) => {
+        e.preventDefault()
+        dropzone.classList.remove('dragover')
+      })
+    }
+    dropzone.addEventListener('drop', (e) => {
+      if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files)
+    })
+
+    document.addEventListener('paste', (e) => {
+      if (!e.clipboardData) return
+      const files = Array.from(e.clipboardData.files || []).filter(f => f.type.startsWith('image/'))
+      if (files.length) addFiles(files)
+    })
+
+    refreshActions()
+  </script>
+</body>
+</html>

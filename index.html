@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Web Toolkit — drop-in building blocks for your next site</title>
+  <meta name="description" content="Self-contained browser features — OCR, search and more — that you can copy into any project. No framework, no bundler, no backend.">
+  <link rel="stylesheet" href="./assets/toolkit.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./index.html">
+      <span class="brand-mark" aria-hidden="true"></span>
+      Web Toolkit <small>v1</small>
+    </a>
+    <nav class="topnav" aria-label="Main">
+      <a href="./ocr/index.html">OCR</a>
+      <a href="./search/index.html">Search</a>
+      <a href="https://github.com/riteshnethi-art/web-toolkit" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+  </header>
+
+  <main class="page">
+    <section class="hero">
+      <span class="eyebrow"><span class="dot" aria-hidden="true"></span>Static · zero-build · MIT</span>
+      <h1>Building blocks for your <span class="gradient-text">next website</span>.</h1>
+      <p class="lede">
+        Self-contained browser features you can copy into any project.
+        Plain ES modules and one CSS file — no framework, no bundler, no backend,
+        no API keys for the free tools.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="./ocr/index.html">Try OCR →</a>
+        <a class="btn" href="./search/index.html">Try Search</a>
+        <a class="btn btn-ghost" href="https://github.com/riteshnethi-art/web-toolkit" target="_blank" rel="noopener">View source</a>
+      </div>
+    </section>
+
+    <section aria-labelledby="tools-heading">
+      <h2 id="tools-heading" class="sr-only">Tools</h2>
+      <div class="grid grid-3">
+        <article class="card tool-card">
+          <div class="icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/>
+              <path d="M14 3v6h6"/>
+              <path d="M8 13h8M8 17h5"/>
+            </svg>
+          </div>
+          <span class="status">Ready</span>
+          <h3>OCR</h3>
+          <p>Turn images and screenshots into text. Runs fully on-device with Tesseract.js — nothing uploaded, no key needed.</p>
+          <ul>
+            <li>30+ languages, including Hindi, Urdu, Tamil</li>
+            <li>Drag &amp; drop, paste, batch queue</li>
+            <li>Copy or download results</li>
+          </ul>
+          <div class="card-foot">
+            <a class="btn btn-sm" href="./ocr/index.html">Open demo</a>
+            <code class="inline">ocr/ocr.js</code>
+          </div>
+        </article>
+
+        <article class="card tool-card">
+          <div class="icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="7"/>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+          </div>
+          <span class="status">Ready</span>
+          <h3>Search</h3>
+          <p>Full-text search for any site or app, indexed in the browser with MiniSearch. Prefix matching, fuzzy tolerance and keyboard navigation built in.</p>
+          <ul>
+            <li>Drop-in search box component</li>
+            <li>Highlighted snippets and tags</li>
+            <li>Keyboard: ↑ ↓ Enter Esc</li>
+          </ul>
+          <div class="card-foot">
+            <a class="btn btn-sm" href="./search/index.html">Open demo</a>
+            <code class="inline">search/search.js</code>
+          </div>
+        </article>
+
+        <article class="card tool-card">
+          <div class="icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9.9 9.9 0 0 1-4.2-.9L3 20l1.1-4.5A8.4 8.4 0 1 1 21 11.5z"/>
+            </svg>
+          </div>
+          <span class="status planned">In progress</span>
+          <h3>Chatbot</h3>
+          <p>Streaming AI chat with local history, model picker and Markdown rendering. Backed by a tiny proxy so your API key never reaches the browser.</p>
+          <ul>
+            <li>OpenRouter models, streaming SSE</li>
+            <li>File &amp; image attachments</li>
+            <li>Sanitized Markdown output</li>
+          </ul>
+          <div class="card-foot">
+            <span class="small muted">Folded in from the DeepSeek build</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="mt-24" aria-labelledby="why-heading">
+      <h2 id="why-heading" style="font-size:20px; letter-spacing:-0.01em;">Built to be reused</h2>
+      <div class="grid grid-3 mt-16">
+        <div class="card">
+          <h3>No build step</h3>
+          <p style="margin:0;">Open the folder or drop it on any static host. No npm install, no bundler, no config.</p>
+        </div>
+        <div class="card">
+          <h3>Copy one folder</h3>
+          <p style="margin:0;">Each tool lives in its own directory with a module and a demo. Take <code class="inline">ocr/</code> or <code class="inline">search/</code> and leave the rest.</p>
+        </div>
+        <div class="card">
+          <h3>Free by default</h3>
+          <p style="margin:0;">OCR and search need no account or API key. The chatbot proxy needs one OpenRouter key — kept server-side.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="card mt-24" aria-labelledby="use-heading">
+      <h2 id="use-heading">Use it in 30 seconds</h2>
+      <p>Clone the repo, copy the tool you need next to your page, and import it.</p>
+      <pre class="snippet"><span class="c"># grab the toolkit</span>
+git clone https://github.com/riteshnethi-art/web-toolkit.git
+
+<span class="c"># serve it locally</span>
+npx serve web-toolkit
+
+<span class="c"># or use a tool directly</span>
+<span class="k">import</span> { recognize } <span class="k">from</span> <span class="s">'./ocr/ocr.js'</span>
+<span class="k">const</span> { text } = <span class="k">await</span> recognize(file, { lang: <span class="s">'eng'</span> })</pre>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Web Toolkit · MIT licensed · built with plain web APIs</span>
+    <span><a href="https://github.com/riteshnethi-art/web-toolkit" target="_blank" rel="noopener">Source on GitHub</a></span>
+  </footer>
+</body>
+</html>

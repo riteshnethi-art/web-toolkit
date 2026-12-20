@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Search — Web Toolkit</title>
+  <meta name="description" content="Drop-in full-text search for static sites. Indexed in the browser with MiniSearch — no server required.">
+  <link rel="stylesheet" href="../assets/toolkit.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="../index.html">
+      <span class="brand-mark" aria-hidden="true"></span>
+      Web Toolkit <small>v1</small>
+    </a>
+    <nav class="topnav" aria-label="Main">
+      <a href="../ocr/index.html">OCR</a>
+      <a href="./index.html" aria-current="page">Search</a>
+      <a href="https://github.com/riteshnethi-art/web-toolkit" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+  </header>
+
+  <main class="page">
+    <section class="hero" style="padding-bottom: 24px;">
+      <span class="eyebrow"><span class="dot" aria-hidden="true"></span>Zero-server full-text search</span>
+      <h1>Search that <span class="gradient-text">just works</span>.</h1>
+      <p class="lede">Instant, fuzzy, prefix-aware search over 24 sample documents — indexed in your browser. Type as you go, use ↑ ↓ to move, Enter to open.</p>
+    </section>
+
+    <div class="split">
+      <section class="card" aria-label="Search demo">
+        <div id="search"></div>
+        <p class="small muted" style="margin:14px 0 0;">
+          24 documents indexed · <a href="https://lucaong.github.io/minisearch/" target="_blank" rel="noopener">MiniSearch</a> · index built on load, no network calls
+        </p>
+      </section>
+
+      <aside class="detail" id="detail" aria-live="polite">
+        <div class="detail-empty">
+          <p style="margin:0 0 8px; color: var(--text); font-weight:600;">Nothing selected yet</p>
+          Search for something — try <code class="inline">ocr</code>, <code class="inline">stream</code> or
+          <code class="inline">git</code> — then pick a result to read it here.
+        </div>
+      </aside>
+    </div>
+
+    <section class="card mt-24">
+      <h2>Use it in your project</h2>
+      <p>Two lines to a working search box. Documents can come from a JSON file, your CMS export, or a fetch call.</p>
+      <pre class="snippet"><span class="k">import</span> { mountSearch } <span class="k">from</span> <span class="s">'./search.js'</span>
+
+mountSearch(document.getElementById(<span class="s">'search'</span>), {
+  documents: [
+    { id: 1, title: <span class="s">'Hello world'</span>, body: <span class="s">'…'</span>, tags: [<span class="s">'demo'</span>], url: <span class="s">'/hello'</span> }
+  ],
+  placeholder: <span class="s">'Search…'</span>,
+  onSelect: (result) => console.log(result)
+})</pre>
+      <p class="small muted" style="margin:14px 0 0;">
+        Need to index a whole static site instead? Swap the module for
+        <a href="https://pagefind.app/" target="_blank" rel="noopener">Pagefind</a> — same UX, build-time indexing.
+      </p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Powered by <a href="https://lucaong.github.io/minisearch/" target="_blank" rel="noopener">MiniSearch</a> · MIT licensed</span>
+    <span><a href="../index.html">← All tools</a></span>
+  </footer>
+
+  <script type="module">
+    import { mountSearch, escapeHtml } from './search.js'
+    import { documents } from './data.js'
+
+    const detail = document.getElementById('detail')
+
+    const ui = mountSearch(document.getElementById('search'), {
+      documents,
+      placeholder: 'Search the docs… (try “ocr”, “git”, “streaming”)',
+      onSelect: showDetail
+    })
+
+    function showDetail(result) {
+      detail.innerHTML = ''
+      detail.setAttribute('aria-live', 'polite')
+
+      const title = document.createElement('h2')
+      title.textContent = result.title || String(result.id)
+
+      const tags = document.createElement('div')
+      tags.style.marginBottom = '12px'
+      for (const tag of result.tags || []) {
+        const chip = document.createElement('span')
+        chip.className = 'tag'
+        chip.textContent = tag
+        tags.appendChild(chip)
+      }
+
+      const body = document.createElement('p')
+      body.className = 'detail-body'
+      body.textContent = result.body || ''
+
+      detail.append(title)
+      if ((result.tags || []).length) detail.append(tags)
+      detail.append(body)
+
+      if (result.url) {
+        const link = document.createElement('a')
+        link.className = 'btn btn-sm mt-16'
+        link.href = result.url
+        link.target = '_blank'
+        link.rel = 'noopener'
+        link.textContent = 'Open source page ↗'
+        detail.append(link)
+      }
+    }
+
+    // Focus the box on load and prefill a demo query if the URL says so.
+    ui.focus()
+    const q = new URLSearchParams(location.search).get('q')
+    if (q) {
+      ui.input.value = q
+      ui.input.dispatchEvent(new Event('input'))
+    }
+
+    // Let the detail pane be dismissed with Escape.
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && document.activeElement !== ui.input) {
+        detail.innerHTML = '<div class="detail-empty">Pick a result to read it here.</div>'
+      }
+    })
+  </script>
+</body>
+</html>
